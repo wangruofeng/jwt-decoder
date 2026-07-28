@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JWT 解码查看工具</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #1f2328;
+    --text-muted: #6b7280;
+    --text-faint: #9ca3af;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --warn: #ea580c;
+    --warn-soft: #fff7ed;
+    --success: #16a34a;
+    --success-soft: #f0fdf4;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --radius: 10px;
+    --indent: 20px;
+
+    /* JSON 语法配色 */
+    --c-key: #0a7a4f;
+    --c-string: #0a7a4f;
+    --c-number: #1d6feb;
+    --c-boolean: #b5530a;
+    --c-null: #9ca3af;
+    --c-punct: #9ca3af;
+    --c-index: #7c3aed;
+    --guide: #eceef1;
+  }
+  html.dark {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --border-strong: #484f58;
+    --text: #e6edf3;
+    --text-muted: #9198a1;
+    --text-faint: #6e7681;
+    --accent: #58a6ff;
+    --accent-hover: #79b8ff;
+    --accent-soft: #1a2332;
+    --danger: #f87171;
+    --danger-soft: #2a1a1c;
+    --warn: #fb923c;
+    --warn-soft: #2a1a1c;
+    --success: #4ade80;
+    --success-soft: #13271c;
+    --shadow: 0 1px 3px rgba(0,0,0,.4);
+
+    --c-key: #7ee787;
+    --c-string: #7ee787;
+    --c-number: #79c0ff;
+    --c-boolean: #ffa657;
+    --c-null: #8b949e;
+    --c-punct: #8b949e;
+    --c-index: #d2a8ff;
+    --guide: #21262d;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 650; }
+  .logo .mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff; font-size: 11px; font-weight: 700; line-height: 1;
+  }
+  .logo .sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+  .spacer { flex: 1; }
+
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-muted); cursor: pointer;
+    display: grid; place-items: center; transition: all .15s;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  header .icon-btn { border: none; background: transparent; }
+  header .icon-btn:hover { background: var(--bg); border-color: transparent; }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    font-size: 13px; cursor: pointer; transition: all .15s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn svg { width: 15px; height: 15px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.ghost { border-color: transparent; color: var(--text-muted); }
+  .btn.ghost:hover { background: var(--bg); color: var(--text); }
+  .divider { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .seg {
+    display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .seg button {
+    height: 34px; padding: 0 11px; border: 0; background: var(--panel);
+    color: var(--text-muted); font-size: 12.5px; cursor: pointer;
+    border-right: 1px solid var(--border); transition: all .15s;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--bg); color: var(--text); }
+  .seg button.active { background: var(--accent-soft); color: var(--accent); }
+
+  .stat { font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .stat b { color: var(--text); font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+  .dot.ok { background: var(--success); }
+  .dot.bad { background: var(--danger); }
+  .dot.warn { background: var(--warn); }
+
+  /* ---------- Main ---------- */
+  main { flex: 1; overflow: auto; padding: 18px 20px 60px; }
+
+  /* 输入区 */
+  .input-panel {
+    max-width: 1200px; margin: 0 auto 18px;
+    background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .input-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    background: var(--bg); font-size: 12px; color: var(--text-muted);
+  }
+  .input-head .title { font-weight: 600; color: var(--text); }
+  .jwt-input {
+    width: 100%; min-height: 120px; max-height: 260px;
+    border: none; background: var(--panel); color: var(--text);
+    padding: 14px; font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.7; resize: vertical; outline: none;
+  }
+  .jwt-input::placeholder { color: var(--text-faint); }
+  .input-hint {
+    padding: 8px 14px; border-top: 1px solid var(--border);
+    background: var(--bg); font-size: 12px; color: var(--text-muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .input-hint svg { width: 13px; height: 13px; color: var(--warn); }
+
+  /* 三栏卡片 */
+  .cards {
+    max-width: 1200px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+  }
+  @media (max-width: 960px) { .cards { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .card-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    background: var(--bg); font-size: 13px; color: var(--text-muted);
+  }
+  .card-head .title { font-weight: 600; color: var(--text); }
+  .card-head .tag {
+    margin-left: auto; font-size: 11px; padding: 2px 7px;
+    border-radius: 10px; background: var(--accent-soft); color: var(--accent);
+  }
+  .card-body {
+    padding: 14px 16px; font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.85; overflow-x: auto; flex: 1;
+  }
+  .card-body.raw {
+    word-break: break-all; color: var(--text-muted); line-height: 1.7;
+  }
+  .sig-note {
+    margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+    background: var(--warn-soft); color: var(--warn); font-size: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    line-height: 1.6;
+  }
+  .sig-note svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+
+  /* 空状态 */
+  .empty-tip {
+    max-width: 1200px; margin: 8vh auto 0; text-align: center;
+    color: var(--text-muted); font-size: 14px;
+  }
+  .empty-tip .big-icon {
+    width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 16px;
+    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+  }
+  .empty-tip .big-icon svg { width: 30px; height: 30px; }
+
+  /* ---------- Tree nodes ---------- */
+  .node { position: relative; }
+  .row {
+    display: flex; align-items: baseline; padding: 0 6px;
+    border-radius: 5px; position: relative;
+  }
+  .row:hover { background: var(--bg); }
+  .row.has-toggle { cursor: pointer; }
+
+  .children { padding-left: var(--indent); border-left: 1px solid var(--guide); margin-left: 6px; }
+  .node:not(.open) > .children { display: none; }
+  .node.open > .row > .toggle { transform: rotate(90deg); }
+  .node.open > .row > .preview { display: none; }
+  .node.open > .row > .close-inline { display: none; }
+  .node:not(.open) > .row > .close-inline { display: inline; }
+
+  .close-row { margin-left: calc(-1 * var(--indent) - 6px); }
+
+  .toggle {
+    display: inline-grid; place-items: center;
+    width: 14px; height: 14px; flex-shrink: 0; margin-right: 4px;
+    color: var(--text-faint); transition: transform .12s; user-select: none;
+  }
+  .toggle svg { width: 10px; height: 10px; }
+  .toggle.empty { visibility: hidden; }
+
+  .key { color: var(--c-key); cursor: pointer; }
+  .index { color: var(--c-index); cursor: pointer; }
+  .colon { color: var(--c-punct); margin: 0 6px 0 1px; }
+  .val { color: var(--text); cursor: pointer; }
+  .val.string { color: var(--c-string); }
+  .val.number { color: var(--c-number); }
+  .val.boolean { color: var(--c-boolean); }
+  .val.null { color: var(--c-null); font-style: italic; }
+  .punct { color: var(--c-punct); }
+  .preview { color: var(--text-faint); font-style: italic; margin: 0 2px; }
+  .badge {
+    color: var(--text-faint); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 0 7px; font-size: 11px; line-height: 17px; margin-left: 6px;
+  }
+  .time-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 7px; border-radius: 10px; font-size: 11px; margin-left: 6px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .time-badge.ok { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-soft); }
+  .time-badge.bad { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-soft); }
+  .time-badge.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-soft); }
+
+  .copy-btn {
+    margin-left: auto; opacity: 0;
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 5px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-muted); font-size: 11px; cursor: pointer;
+    flex-shrink: 0; transition: opacity .12s, background .12s, color .12s;
+    font-family: -apple-system, sans-serif;
+  }
+  .row:hover .copy-btn { opacity: 1; }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .copy-btn svg { width: 11px; height: 11px; }
+  .copy-btn.copied { color: var(--c-key); border-color: var(--c-key); opacity: 1; }
+
+  /* ---------- Error ---------- */
+  .error-box {
+    max-width: 760px; margin: 18px auto 0;
+    background: var(--danger-soft); border: 1px solid var(--danger);
+    border-radius: var(--radius); padding: 20px 22px;
+  }
+  .error-box h3 { margin: 0 0 8px; color: var(--danger); font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .error-box .msg { font-family: monospace; font-size: 13px; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--panel);
+    padding: 9px 16px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    opacity: 0; pointer-events: none; transition: all .22s;
+    z-index: 200; display: flex; align-items: center; gap: 7px;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast svg { width: 15px; height: 15px; }
+
+  .hidden { display: none !important; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 6px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
+
+  @media (max-width: 640px) {
+    header { padding: 12px 14px; }
+    .toolbar { padding: 8px 12px; gap: 6px; }
+    main { padding: 12px 12px 50px; }
+    .logo .sub { display: none; }
+    .btn { height: 32px; padding: 0 10px; font-size: 12.5px; }
+    :root { --indent: 16px; }
+    .jwt-input { min-height: 100px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="mark">JWT</div>
+    <div>
+      JWT 解码查看工具
+      <div class="sub">粘贴 · 实时解码 · 树形展示 · 过期识别</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <a class="icon-btn" href="https://github.com/wangruofeng/jwt-decoder" target="_blank" rel="noopener noreferrer" title="查看 GitHub 源码" aria-label="GitHub 源码仓库">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.37.5 0 5.78 0 12.292c0 5.211 3.438 9.63 8.205 11.188.6.111.82-.254.82-.567 0-.28-.01-1.022-.015-2.005-3.338.711-4.042-1.582-4.042-1.582-.546-1.361-1.335-1.725-1.335-1.725-1.087-.731.084-.716.084-.716 1.205.082 1.838 1.215 1.838 1.215 1.07 1.803 2.809 1.282 3.495.981.108-.763.417-1.282.76-1.577-2.665-.295-5.466-1.309-5.466-5.827 0-1.287.465-2.339 1.235-3.164-.135-.297-.54-1.498.105-3.121 0 0 1.005-.316 3.3 1.209.96-.262 1.98-.392 3-.397 1.02.005 2.04.135 3 .397 2.28-1.525 3.285-1.209 3.285-1.209.645 1.623.24 2.824.12 3.121.765.825 1.23 1.877 1.23 3.164 0 4.53-2.805 5.527-5.475 5.817.42.354.81 1.077.81 2.182 0 1.578-.015 2.846-.015 3.229 0 .309.21.678.825.562C20.565 21.917 24 17.495 24 12.292 24 5.78 18.627.5 12 .5z"/></svg>
+  </a>
+  <button class="icon-btn" id="themeBtn" title="切换深浅色"></button>
+</header>
+
+<div class="toolbar">
+  <button class="btn" id="pasteBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+    粘贴
+  </button>
+  <button class="btn ghost" id="sampleBtn">示例</button>
+
+  <div class="divider"></div>
+
+  <div class="seg" id="levelSeg">
+    <button data-level="all">展开</button>
+    <button data-level="0">仅根</button>
+    <button data-level="1">1 层</button>
+    <button data-level="2">2 层</button>
+    <button data-level="3">3 层</button>
+    <button data-level="none">折叠</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <button class="btn" id="copyAllBtn" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    复制全部
+  </button>
+
+  <button class="btn" id="downloadBtn" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    下载
+  </button>
+
+  <div class="spacer"></div>
+  <div class="stat hidden" id="statBar">
+    <span class="dot" id="statDot"></span>
+    <span id="statStatus">待输入</span>
+    <span>·</span>
+    <span id="statAlg">-</span>
+    <span>·</span>
+    <span id="statExp">-</span>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".txt,text/plain" class="hidden">
+
+<main id="main">
+  <div class="input-panel">
+    <div class="input-head">
+      <span class="title">JWT 输入</span>
+      <span>在此粘贴或拖拽 .txt 文件填入 token</span>
+    </div>
+    <textarea id="jwtInput" class="jwt-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.fake-signature" spellcheck="false"></textarea>
+    <div class="input-hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      所有解码均在浏览器本地完成，不上传任何数据。请勿在不可信页面粘贴生产环境 token。
+    </div>
+  </div>
+
+  <div class="empty-tip" id="emptyTip">
+    <div class="big-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    </div>
+    <p>在上方粘贴 JWT，即可实时解码为 Header、Payload、Signature 三段。</p>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   JWT 解码查看工具
+   - 粘贴 / 拖拽 .txt 文件输入 JWT
+   - 实时 base64url 解码并解析 header / payload
+   - 树形展示，支持折叠展开与层级控制
+   - exp / iat / nbf / auth_time 时间声明智能高亮
+   - 一键复制、下载解码结果
+   ========================================================= */
+
+const $ = (s) => document.querySelector(s);
+const state = { raw: '', parts: null, header: null, payload: null, signature: '', status: 'idle', alg: '-', expText: '-' };
+
+/* ---------- 通用工具 ---------- */
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(2) + ' MB';
+}
+function byteLength(str) { try { return new Blob([str]).size; } catch { return str.length; } }
+function getType(v) {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  return typeof v;
+}
+function truncateStr(s, n) { return s.length <= n ? s : s.slice(0, n) + '…'; }
+
+let toastTimer;
+function showToast(msg, ok = true) {
+  const t = $('#toast');
+  t.innerHTML = (ok
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+  ) + '<span>' + escapeHtml(msg) + '</span>';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  document.body.removeChild(ta);
+  return ok;
+}
+async function copyAndToast(text, msg) {
+  if (await copyText(text)) showToast(msg);
+  else showToast('复制失败', false);
+}
+
+function pathToStr(path) {
+  if (!path.length) return '(root)';
+  return path.map((p, i) => {
+    if (typeof p === 'number') return '[' + p + ']';
+    return i === 0 ? p : '.' + p;
+  }).join('');
+}
+
+const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+
+/* ---------- 复制按钮 ---------- */
+function buildCopyBtn(label, getter) {
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.innerHTML = COPY_ICON + '<span>' + label + '</span>';
+  btn.title = '复制' + label;
+  btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const text = getter();
+    if (await copyText(text)) {
+      btn.classList.add('copied');
+      const span = btn.querySelector('span');
+      const old = span.textContent;
+      span.textContent = '已复制';
+      showToast('已复制：' + label);
+      setTimeout(() => { btn.classList.remove('copied'); span.textContent = old; }, 1200);
+    } else {
+      showToast('复制失败', false);
+    }
+  });
+  return btn;
+}
+
+/* ---------- JWT 解码 ---------- */
+function base64UrlDecode(str) {
+  // base64url: - -> +, _ -> /, 补齐 =
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (padded.length % 4)) % 4;
+  const base64 = padded + '='.repeat(padLen);
+  // atob 得到 Latin1 字节串，再用 UTF-8 解码支持中文
+  const raw = atob(base64);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function decodeJwt(raw) {
+  const text = (raw || '').trim();
+  if (!text) return { ok: false, empty: true };
+
+  const parts = text.split('.');
+  if (parts.length !== 3) {
+    return { ok: false, error: 'JWT 必须由 3 段组成（header.payload.signature），当前为 ' + parts.length + ' 段。' };
+  }
+
+  let headerJson, payloadJson;
+  try {
+    headerJson = base64UrlDecode(parts[0]);
+  } catch (err) {
+    return { ok: false, error: '第 1 段 header 不是合法的 base64url：' + (err && err.message ? err.message : String(err)) };
+  }
+  try {
+    payloadJson = base64UrlDecode(parts[1]);
+  } catch (err) {
+    return { ok: false, error: '第 2 段 payload 不是合法的 base64url：' + (err && err.message ? err.message : String(err)) };
+  }
+
+  let header, payload;
+  try {
+    header = JSON.parse(headerJson);
+  } catch (err) {
+    return { ok: false, error: '第 1 段 header 不是合法 JSON：' + (err && err.message ? err.message : String(err)) };
+  }
+  try {
+    payload = JSON.parse(payloadJson);
+  } catch (err) {
+    return { ok: false, error: '第 2 段 payload 不是合法 JSON：' + (err && err.message ? err.message : String(err)) };
+  }
+
+  return { ok: true, parts, header, payload, signature: parts[2], headerJson, payloadJson };
+}
+
+/* ---------- 时间声明处理 ---------- */
+const TIME_KEYS = new Set(['exp', 'iat', 'nbf', 'auth_time']);
+function isTimeKey(key) { return TIME_KEYS.has(String(key)); }
+
+function formatDate(ts) {
+  const d = new Date(ts * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+         pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+
+function humanDuration(seconds) {
+  const abs = Math.abs(seconds);
+  if (abs < 60) return Math.round(abs) + ' 秒';
+  if (abs < 3600) return Math.round(abs / 60) + ' 分钟';
+  if (abs < 86400) return Math.round(abs / 3600) + ' 小时';
+  return Math.round(abs / 86400) + ' 天';
+}
+
+function timeBadgeFor(key, value) {
+  const ts = Number(value);
+  if (!Number.isFinite(ts)) return null;
+  const now = Date.now() / 1000;
+  const dateStr = formatDate(ts);
+
+  if (key === 'exp') {
+    const diff = now - ts;
+    if (diff > 0) return { text: dateStr + ' · 已过期 ' + humanDuration(diff), cls: 'bad' };
+    return { text: dateStr + ' · 还有 ' + humanDuration(diff) + ' 过期', cls: 'ok' };
+  }
+  if (key === 'iat') {
+    const diff = now - ts;
+    return { text: dateStr + ' · 签发于 ' + humanDuration(diff) + ' 前', cls: 'ok' };
+  }
+  if (key === 'nbf') {
+    const diff = now - ts;
+    if (diff < 0) return { text: dateStr + ' · 还有 ' + humanDuration(diff) + ' 生效', cls: 'warn' };
+    return { text: dateStr + ' · 已生效 ' + humanDuration(diff), cls: 'ok' };
+  }
+  if (key === 'auth_time') {
+    const diff = now - ts;
+    return { text: dateStr + ' · 认证于 ' + humanDuration(diff) + ' 前', cls: 'ok' };
+  }
+  return null;
+}
+
+function computeTokenStatus(payload) {
+  const now = Date.now() / 1000;
+  let status = 'valid';
+  let text = '有效';
+  if (payload && typeof payload === 'object') {
+    if (Number.isFinite(payload.exp) && now > payload.exp) { status = 'expired'; text = '已过期'; }
+    else if (Number.isFinite(payload.nbf) && now < payload.nbf) { status = 'notyet'; text = '未生效'; }
+  }
+  return { status, text };
+}
+
+/* ---------- 树形渲染（继承自 json-viewer 并扩展时间徽章） ---------- */
+function renderNode(value, key, path, isItem, isLast, timeKeyHint) {
+  const node = document.createElement('div');
+  node.className = 'node';
+
+  const row = document.createElement('div');
+  row.className = 'row';
+  node.appendChild(row);
+
+  const type = getType(value);
+  const isContainer = type === 'object' || type === 'array';
+  const isEmpty = isContainer && (type === 'array' ? value.length === 0 : Object.keys(value).length === 0);
+
+  const toggle = document.createElement('span');
+  toggle.className = 'toggle' + (isEmpty || !isContainer ? ' empty' : '');
+  toggle.innerHTML = CHEVRON;
+  row.appendChild(toggle);
+
+  // 键名 / 数组索引
+  let currentKey;
+  if (key !== undefined) {
+    currentKey = key;
+    const keyEl = document.createElement('span');
+    keyEl.className = isItem ? 'index' : 'key';
+    keyEl.textContent = isItem ? String(key) : ('"' + key + '"');
+    keyEl.title = '点击复制' + (isItem ? '索引' : '键名');
+    keyEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      copyAndToast(isItem ? String(key) : key, '已复制' + (isItem ? '索引' : '键名'));
+    });
+    row.appendChild(keyEl);
+
+    const colon = document.createElement('span');
+    colon.className = 'colon';
+    colon.textContent = ':';
+    row.appendChild(colon);
+  }
+
+  if (isContainer) {
+    renderContainerRow(row, node, value, type, path, isEmpty);
+  } else {
+    renderLeaf(row, value, type, path, currentKey !== undefined ? currentKey : timeKeyHint);
+  }
+
+  if (!isLast) {
+    const comma = document.createElement('span');
+    comma.className = 'punct';
+    comma.textContent = ',';
+    row.appendChild(comma);
+  }
+
+  if (isContainer && !isEmpty) {
+    row.classList.add('has-toggle');
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.copy-btn') || e.target.closest('.key') || e.target.closest('.index')) return;
+      node.classList.toggle('open');
+    });
+  }
+
+  return node;
+}
+
+function renderContainerRow(row, node, value, type, path, isEmpty) {
+  const openB = document.createElement('span');
+  openB.className = 'punct';
+  openB.textContent = type === 'array' ? '[' : '{';
+  row.appendChild(openB);
+
+  if (isEmpty) {
+    const closeB = document.createElement('span');
+    closeB.className = 'punct';
+    closeB.textContent = type === 'array' ? ']' : '}';
+    row.appendChild(closeB);
+    return;
+  }
+
+  const preview = document.createElement('span');
+  preview.className = 'preview';
+  preview.textContent = makePreview(value, type);
+  row.appendChild(preview);
+
+  const closeInline = document.createElement('span');
+  closeInline.className = 'punct close-inline';
+  closeInline.textContent = type === 'array' ? ']' : '}';
+  row.appendChild(closeInline);
+
+  const count = type === 'array' ? value.length : Object.keys(value).length;
+  const badge = document.createElement('span');
+  badge.className = 'badge';
+  badge.textContent = type === 'array' ? (count + ' 项') : (count + ' 键');
+  row.appendChild(badge);
+
+  row.appendChild(buildCopyBtn('路径', () => pathToStr(path)));
+  row.appendChild(buildCopyBtn(type === 'array' ? '数组' : '对象', () => JSON.stringify(value, null, 2)));
+
+  const children = document.createElement('div');
+  children.className = 'children';
+  const items = type === 'array'
+    ? value.map((v, i) => [i, v, true])
+    : Object.entries(value).map(([k, v], i, arr) => [k, v, i === arr.length - 1]);
+  items.forEach(([k, v, last]) => {
+    const childPath = path.concat(type === 'array' ? k : k);
+    children.appendChild(renderNode(v, k, childPath, type === 'array', last));
+  });
+
+  const closeRow = document.createElement('div');
+  closeRow.className = 'close-row';
+  const closeSym = document.createElement('span');
+  closeSym.className = 'punct';
+  closeSym.textContent = type === 'array' ? ']' : '}';
+  closeRow.appendChild(closeSym);
+  children.appendChild(closeRow);
+
+  node.appendChild(children);
+}
+
+function renderLeaf(row, value, type, path, key) {
+  const valEl = document.createElement('span');
+  valEl.className = 'val ' + type;
+  let display;
+  if (type === 'string') display = '"' + truncateStr(value, 200) + '"';
+  else if (type === 'null') display = 'null';
+  else display = String(value);
+  valEl.textContent = display;
+  if (type === 'string' && value.length > 200) {
+    valEl.title = '完整值长度 ' + value.length + ' 字符（点击复制完整内容）';
+  }
+  valEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const raw = type === 'string' ? value : JSON.stringify(value);
+    copyAndToast(raw, '已复制：' + (type === 'string' ? '字符串值' : type));
+  });
+  row.appendChild(valEl);
+
+  // 时间声明徽章
+  if ((type === 'number' || type === 'string') && isTimeKey(key)) {
+    const badgeInfo = timeBadgeFor(key, value);
+    if (badgeInfo) {
+      const badge = document.createElement('span');
+      badge.className = 'time-badge ' + badgeInfo.cls;
+      badge.textContent = badgeInfo.text;
+      row.appendChild(badge);
+    }
+  }
+
+  row.appendChild(buildCopyBtn('值', () => type === 'string' ? value : JSON.stringify(value)));
+  row.appendChild(buildCopyBtn('路径', () => pathToStr(path)));
+}
+
+function makePreview(value, type) {
+  if (type === 'array') {
+    const parts = value.slice(0, 3).map(previewScalar);
+    const more = value.length > 3 ? ', …' : '';
+    return parts.join(', ') + more;
+  }
+  const entries = Object.entries(value).slice(0, 3)
+    .map(([k, v]) => '"' + k + '": ' + previewScalar(v));
+  const more = Object.keys(value).length > 3 ? ', …' : '';
+  return entries.join(', ') + more;
+}
+function previewScalar(v) {
+  const t = getType(v);
+  if (t === 'string') return '"' + truncateStr(v, 30) + '"';
+  if (t === 'null') return 'null';
+  if (t === 'array') return '[…]';
+  if (t === 'object') return '{…}';
+  return String(v);
+}
+
+/* ---------- 统计 ---------- */
+function updateStats() {
+  const dot = $('#statDot');
+  const statusEl = $('#statStatus');
+  const algEl = $('#statAlg');
+  const expEl = $('#statExp');
+
+  if (!state.parts) {
+    $('#statBar').classList.add('hidden');
+    return;
+  }
+  $('#statBar').classList.remove('hidden');
+
+  dot.className = 'dot';
+  if (state.status === 'valid') dot.classList.add('ok');
+  else if (state.status === 'expired') dot.classList.add('bad');
+  else if (state.status === 'notyet') dot.classList.add('warn');
+  statusEl.textContent = state.statusText;
+
+  algEl.textContent = state.alg || '-';
+  expEl.textContent = state.expText || '-';
+}
+
+/* ---------- 渲染主界面 ---------- */
+function render() {
+  const main = $('#main');
+  // 保留输入面板，清空其余内容
+  const inputPanel = main.querySelector('.input-panel');
+  main.innerHTML = '';
+  main.appendChild(inputPanel);
+
+  const decoded = decodeJwt($('#jwtInput').value);
+
+  if (decoded.empty) {
+    state.raw = '';
+    state.parts = null;
+    state.header = null;
+    state.payload = null;
+    state.signature = '';
+    state.status = 'idle';
+    state.statusText = '待输入';
+    state.alg = '-';
+    state.expText = '-';
+    updateStats();
+    $('#copyAllBtn').disabled = true;
+    $('#downloadBtn').disabled = true;
+
+    const empty = document.createElement('div');
+    empty.className = 'empty-tip';
+    empty.id = 'emptyTip';
+    empty.innerHTML =
+      '<div class="big-icon">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' +
+      '</div>' +
+      '<p>在上方粘贴 JWT，即可实时解码为 Header、Payload、Signature 三段。</p>';
+    main.appendChild(empty);
+    return;
+  }
+
+  if (!decoded.ok) {
+    state.raw = $('#jwtInput').value;
+    state.parts = decoded.parts || null;
+    state.header = null;
+    state.payload = null;
+    state.signature = '';
+    state.status = 'invalid';
+    state.statusText = '无效';
+    state.alg = '-';
+    state.expText = '-';
+    updateStats();
+    $('#copyAllBtn').disabled = true;
+    $('#downloadBtn').disabled = true;
+
+    const box = document.createElement('div');
+    box.className = 'error-box';
+    box.innerHTML =
+      '<h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> JWT 解码失败</h3>' +
+      '<div class="msg">' + escapeHtml(decoded.error) + '</div>';
+    main.appendChild(box);
+    return;
+  }
+
+  // 解码成功
+  state.raw = $('#jwtInput').value;
+  state.parts = decoded.parts;
+  state.header = decoded.header;
+  state.payload = decoded.payload;
+  state.signature = decoded.signature;
+  state.alg = (decoded.header && decoded.header.alg) || '-';
+
+  const st = computeTokenStatus(decoded.payload);
+  state.status = st.status;
+  state.statusText = st.text;
+  if (decoded.payload && Number.isFinite(decoded.payload.exp)) {
+    state.expText = 'exp ' + formatDate(decoded.payload.exp);
+  } else {
+    state.expText = '无 exp';
+  }
+
+  updateStats();
+  $('#copyAllBtn').disabled = false;
+  $('#downloadBtn').disabled = false;
+
+  const cards = document.createElement('div');
+  cards.className = 'cards';
+
+  // Header 卡片
+  cards.appendChild(buildCard('Header', 'JOSE', decoded.header));
+  // Payload 卡片
+  cards.appendChild(buildCard('Payload', 'Claims', decoded.payload));
+  // Signature 卡片
+  cards.appendChild(buildSignatureCard(decoded.signature));
+
+  main.appendChild(cards);
+
+  // 默认展开到第 2 层
+  applyLevel(2);
+}
+
+function buildCard(title, tag, data) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const head = document.createElement('div');
+  head.className = 'card-head';
+  head.innerHTML = '<span class="title">' + title + '</span><span class="tag">' + tag + '</span>';
+  card.appendChild(head);
+
+  const body = document.createElement('div');
+  body.className = 'card-body tree-body';
+  body.dataset.tree = 'true';
+  body.appendChild(renderNode(data, undefined, [], false, true));
+  card.appendChild(body);
+  return card;
+}
+
+function buildSignatureCard(sig) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const head = document.createElement('div');
+  head.className = 'card-head';
+  head.innerHTML = '<span class="title">Signature</span><span class="tag">原始串</span>';
+  card.appendChild(head);
+
+  const body = document.createElement('div');
+  body.className = 'card-body raw';
+  body.textContent = sig;
+  body.title = '点击复制签名串';
+  body.style.cursor = 'pointer';
+  body.addEventListener('click', () => copyAndToast(sig, '已复制签名串'));
+  card.appendChild(body);
+
+  const note = document.createElement('div');
+  note.className = 'sig-note';
+  note.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+    '签名需在服务端用密钥验证，本工具不做验签。';
+  body.appendChild(note);
+  return card;
+}
+
+/* ---------- 展开折叠控制 ---------- */
+function applyLevel(level) {
+  document.querySelectorAll('.card-body[data-tree="true"]').forEach(body => {
+    const root = body.querySelector(':scope > .node');
+    if (!root) return;
+
+    if (level === 'all') {
+      body.querySelectorAll('.node').forEach(n => {
+        if (n.querySelector(':scope > .children')) n.classList.add('open');
+      });
+    } else if (level === 'none') {
+      body.querySelectorAll('.node').forEach(n => n.classList.remove('open'));
+      root.classList.add('open');
+    } else {
+      function walk(node, depth) {
+        const hasChildren = !!node.querySelector(':scope > .children');
+        if (!hasChildren) return;
+        if (depth <= level) node.classList.add('open');
+        else node.classList.remove('open');
+        node.querySelectorAll(':scope > .children > .node').forEach(child => walk(child, depth + 1));
+      }
+      walk(root, 0);
+    }
+  });
+  setActiveLevel(String(level));
+}
+function setActiveLevel(level) {
+  document.querySelectorAll('#levelSeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.level === level);
+  });
+}
+
+document.querySelectorAll('#levelSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    if (!state.parts) { showToast('请先输入 JWT', false); return; }
+    const lvl = b.dataset.level;
+    if (lvl === 'all') applyLevel('all');
+    else if (lvl === 'none') applyLevel('none');
+    else applyLevel(parseInt(lvl, 10));
+  });
+});
+
+/* ---------- 事件绑定 ---------- */
+let debounceTimer;
+$('#jwtInput').addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => render(), 150);
+});
+
+$('#pasteBtn').addEventListener('click', async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text) {
+      $('#jwtInput').value = text.trim();
+      render();
+      showToast('已从剪贴板粘贴');
+    } else {
+      showToast('剪贴板为空', false);
+    }
+  } catch (err) {
+    showToast('无法读取剪贴板，请手动粘贴（浏览器权限或安全策略限制）', false);
+  }
+});
+
+$('#sampleBtn').addEventListener('click', () => {
+  const sample = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' +
+    'eyJpc3MiOiJqd3QtZGVjb2Rlci1kZW1vIiwic3ViIjoidXNlci0wMDEiLCJyb2xlcyI6WyJhZG1pbiIsInZpZXdlciJdLCJpYXQiOjE3MTgwMDAwMDAsImV4cCI6MTcxODA4NjQwMCwibmJmIjoxNzE4MDAwMDAwLCJhdXRoX3RpbWUiOjE3MTgwMDAwMDAsIm5hbWUiOiLnpLrkvovnlKjmiLciLCJub3RlIjoi5LuF5ryU56S677yM5LiN6aqM562-In0.' +
+    'fake-signature-for-demo-only';
+  $('#jwtInput').value = sample;
+  render();
+  showToast('已填入示例 Token（仅演示，不验签）');
+});
+
+$('#copyAllBtn').addEventListener('click', async () => {
+  if (!state.parts) return;
+  const out = {
+    header: state.header,
+    payload: state.payload,
+    signature: state.signature
+  };
+  const text = JSON.stringify(out, null, 2);
+  await copyAndToast(text, '已复制全部解码结果（' + formatSize(byteLength(text)) + '）');
+});
+
+$('#downloadBtn').addEventListener('click', () => {
+  if (!state.parts) return;
+  const out = {
+    header: state.header,
+    payload: state.payload,
+    signature: state.signature
+  };
+  const text = JSON.stringify(out, null, 2);
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'jwt-decoded.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('已下载：jwt-decoded.json（' + formatSize(byteLength(text)) + '）');
+});
+
+/* 文件导入（拖拽或选择） */
+$('#fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) readFile(file);
+  e.target.value = '';
+});
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    $('#jwtInput').value = String(ev.target.result || '').trim();
+    render();
+    showToast('已导入：' + file.name);
+  };
+  reader.onerror = () => showToast('读取文件失败', false);
+  reader.readAsText(file, 'utf-8');
+}
+
+// 拖拽到输入区或主区域均可
+function setupDrop(el) {
+  el.addEventListener('dragover', (e) => e.preventDefault());
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) readFile(file);
+  });
+}
+setupDrop($('#jwtInput'));
+setupDrop(document.body);
+
+/* 主题切换 */
+const themeBtn = $('#themeBtn');
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+function setTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  themeBtn.innerHTML = dark ? SUN : MOON;
+  themeBtn.title = dark ? '切换到浅色' : '切换到深色';
+  try { localStorage.setItem('jwt-theme', dark ? 'dark' : 'light'); } catch {}
+}
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')));
+try {
+  const saved = localStorage.getItem('jwt-theme');
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(saved ? saved === 'dark' : prefersDark);
+} catch { setTheme(false); }
+</script>
+</body>
+</html>
